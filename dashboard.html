@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Market Dashboard — GumiGenk</title>
+<style>
+  :root {
+    --bg:      #060810;
+    --bg2:     #0b0f1a;
+    --panel:   #0f1525;
+    --panel2:  #141c2e;
+    --border:  #1a2540;
+    --border2: #243058;
+    --accent:  #00d9f5;
+    --accent2: #0ff;
+    --green:   #00ff88;
+    --red:     #ff3366;
+    --yellow:  #ffd700;
+    --orange:  #ff8c00;
+    --purple:  #a855f7;
+    --text:    #e2e8f0;
+    --muted:   #4a5568;
+    --muted2:  #6b7280;
+    --mono:    'Courier New', monospace;
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--mono);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ─── SCAN LINE EFFECT ─── */
+  body::before {
+    content:'';
+    position:fixed; inset:0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,217,245,.015) 2px, rgba(0,217,245,.015) 4px);
+    pointer-events:none; z-index:9999;
+  }
+
+  /* ─── HEADER ─── */
+  .dash-header {
+    position: sticky; top:0; z-index:100;
+    background: rgba(6,8,16,.95);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 0 20px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 52px;
+  }
+  .dash-logo {
+    display:flex; align-items:center; gap:10px;
+  }
+  .dash-logo-icon {
+    width:32px; height:32px; border-radius:8px;
+    background: linear-gradient(135deg,#00d9f5,#0ff);
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; color:#060810; font-weight:900;
+  }
+  .dash-logo-text {
+    font-size:13px; font-weight:700; letter-spacing:.15em;
+    color: var(--accent2);
+  }
+  .dash-logo-sub { font-size:9px; color:var(--muted2); letter-spacing:.1em; }
+
+  .dash-header-right { display:flex; align-items:center; gap:10px; }
+
+  .back-btn {
+    font-family:var(--mono); font-size:10px; letter-spacing:.1em;
+    padding:6px 14px; border-radius:8px;
+    border: 1px solid var(--border2);
+    background: var(--panel); color:var(--muted2);
+    cursor:pointer; transition:all .2s; text-decoration:none;
+    display:flex; align-items:center; gap:6px;
+  }
+  .back-btn:hover { color:var(--text); border-color:var(--accent); }
+
+  .refresh-btn {
+    font-family:var(--mono); font-size:10px; letter-spacing:.1em;
+    padding:6px 14px; border-radius:8px;
+    border: 1px solid var(--accent);
+    background: rgba(0,217,245,.08); color:var(--accent);
+    cursor:pointer; transition:all .2s;
+  }
+  .refresh-btn:hover { background:rgba(0,217,245,.15); }
+  .refresh-btn.loading { opacity:.6; pointer-events:none; }
+
+  .live-dot {
+    display:flex; align-items:center; gap:6px;
+    font-size:9px; color:var(--green); letter-spacing:.1em;
+  }
+  .live-dot::before {
+    content:''; width:6px; height:6px; border-radius:50%;
+    background:var(--green);
+    animation: pulse-dot 1.5s ease-in-out infinite;
+  }
+  @keyframes pulse-dot {
+    0%,100%{ opacity:1; box-shadow:0 0 4px var(--green); }
+    50%{ opacity:.4; box-shadow:none; }
+  }
+
+  /* ─── MAIN LAYOUT ─── */
+  .dash-body { padding:20px; max-width:1400px; margin:0 auto; }
+
+  /* ─── LAST UPDATE BAR ─── */
+  .update-bar {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:8px 14px; margin-bottom:20px;
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:8px; font-size:9px; color:var(--muted2);
+    letter-spacing:.08em;
+  }
+  .update-bar span { color:var(--accent); }
+
+  /* ─── SECTION HEADER ─── */
+  .sec-hdr {
+    display:flex; align-items:center; gap:10px;
+    margin-bottom:14px;
+  }
+  .sec-hdr-dot { width:6px; height:6px; border-radius:50%; background:var(--accent); }
+  .sec-hdr-title {
+    font-size:10px; font-weight:700; letter-spacing:.2em;
+    color:var(--accent2); text-transform:uppercase;
+  }
+  .sec-hdr-line {
+    flex:1; height:1px;
+    background:linear-gradient(90deg,var(--border2),transparent);
+  }
+  .sec-hdr-count {
+    font-size:9px; color:var(--muted); padding:2px 8px;
+    border:1px solid var(--border); border-radius:4px;
+  }
+
+  /* ─── GRID LAYOUT ─── */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:20px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:16px; margin-bottom:20px; }
+  .grid-full { margin-bottom:20px; }
+
+  @media(max-width:900px) {
+    .grid-2,.grid-3 { grid-template-columns:1fr; }
+  }
+
+  /* ─── PANEL ─── */
+  .panel {
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:12px; padding:16px;
+    transition: border-color .2s;
+  }
+  .panel:hover { border-color:var(--border2); }
+
+  /* ─── AI BIAS CARD ─── */
+  .bias-main {
+    background: linear-gradient(135deg, var(--panel) 0%, #0a1628 100%);
+    border:1px solid var(--border); border-radius:14px;
+    padding:20px; margin-bottom:20px;
+    position:relative; overflow:hidden;
+  }
+  .bias-main::before {
+    content:''; position:absolute; top:-40px; right:-40px;
+    width:150px; height:150px; border-radius:50%;
+    background:radial-gradient(circle,rgba(0,217,245,.08),transparent 70%);
+  }
+  .bias-badge {
+    display:inline-flex; align-items:center; gap:8px;
+    padding:8px 18px; border-radius:20px; font-size:13px;
+    font-weight:900; letter-spacing:.15em; margin-bottom:14px;
+  }
+  .bias-badge.bullish { background:rgba(0,255,136,.12); color:var(--green); border:1px solid rgba(0,255,136,.3); }
+  .bias-badge.bearish { background:rgba(255,51,102,.12); color:var(--red); border:1px solid rgba(255,51,102,.3); }
+  .bias-badge.neutral { background:rgba(255,215,0,.12); color:var(--yellow); border:1px solid rgba(255,215,0,.3); }
+
+  .bias-summary { font-size:12px; color:var(--muted2); line-height:1.7; margin-bottom:16px; }
+  .bias-meta { display:flex; gap:16px; flex-wrap:wrap; }
+  .bias-meta-item { display:flex; flex-direction:column; gap:3px; }
+  .bias-meta-label { font-size:8px; color:var(--muted); letter-spacing:.12em; text-transform:uppercase; }
+  .bias-meta-value { font-size:12px; font-weight:700; }
+  .risk-on  { color:var(--green); }
+  .risk-off { color:var(--red); }
+  .neutral-c { color:var(--yellow); }
+
+  /* Confidence bar */
+  .conf-bar-wrap { margin-top:12px; }
+  .conf-bar-label { font-size:9px; color:var(--muted2); letter-spacing:.1em; margin-bottom:5px; display:flex; justify-content:space-between; }
+  .conf-bar-bg { height:4px; background:var(--bg2); border-radius:2px; overflow:hidden; }
+  .conf-bar-fill { height:100%; border-radius:2px; background:linear-gradient(90deg,var(--accent),var(--accent2)); transition:width .8s ease; }
+
+  /* Trading notes */
+  .trading-notes {
+    margin-top:14px; padding:12px 14px;
+    background:rgba(0,217,245,.05); border:1px solid rgba(0,217,245,.1);
+    border-radius:8px; font-size:11px; color:var(--muted2); line-height:1.6;
+  }
+  .trading-notes strong { color:var(--accent); }
+
+  /* ─── INSTRUMENT BIAS GRID ─── */
+  .instr-grid {
+    display:grid; grid-template-columns:repeat(3,1fr); gap:10px;
+    margin-bottom:20px;
+  }
+  @media(max-width:700px){ .instr-grid { grid-template-columns:repeat(2,1fr); } }
+
+  .instr-card {
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:10px; padding:12px 14px;
+    transition:all .2s;
+  }
+  .instr-card:hover { border-color:var(--border2); transform:translateY(-1px); }
+  .instr-card-top { display:flex; justify-content:space-between; align-items:center; margin-bottom:6px; }
+  .instr-name { font-size:13px; font-weight:700; letter-spacing:.08em; color:var(--text); }
+  .instr-bias-tag {
+    font-size:8px; font-weight:700; letter-spacing:.1em;
+    padding:2px 8px; border-radius:4px;
+  }
+  .instr-bias-tag.bull { background:rgba(0,255,136,.15); color:var(--green); }
+  .instr-bias-tag.bear { background:rgba(255,51,102,.15); color:var(--red); }
+  .instr-bias-tag.neut { background:rgba(255,215,0,.15); color:var(--yellow); }
+  .instr-reason { font-size:9px; color:var(--muted2); line-height:1.5; }
+  .instr-price { font-size:11px; color:var(--accent); margin-top:4px; font-weight:700; }
+  .instr-change { font-size:9px; }
+  .pos { color:var(--green); }
+  .neg { color:var(--red); }
+
+  /* ─── PRICE STRIP ─── */
+  .price-strip {
+    display:flex; gap:10px; margin-bottom:20px;
+    overflow-x:auto; padding-bottom:4px;
+  }
+  .price-strip::-webkit-scrollbar { height:3px; }
+  .price-strip::-webkit-scrollbar-track { background:var(--bg2); }
+  .price-strip::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+
+  .price-tile {
+    flex:0 0 auto; min-width:120px;
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:10px; padding:12px 14px; transition:all .2s;
+  }
+  .price-tile:hover { border-color:var(--accent); }
+  .price-tile-sym { font-size:9px; color:var(--muted2); letter-spacing:.1em; margin-bottom:4px; }
+  .price-tile-val { font-size:15px; font-weight:700; color:var(--text); }
+  .price-tile-chg { font-size:9px; margin-top:2px; }
+
+  /* ─── NEWS ─── */
+  .news-list { display:flex; flex-direction:column; gap:10px; }
+  .news-card {
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:10px; padding:14px;
+    transition:all .2s; cursor:pointer;
+  }
+  .news-card:hover { border-color:var(--border2); background:var(--panel2); }
+  .news-card-top { display:flex; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap; }
+  .news-source {
+    font-size:8px; letter-spacing:.1em; padding:2px 8px;
+    background:rgba(0,217,245,.08); color:var(--accent);
+    border:1px solid rgba(0,217,245,.15); border-radius:4px;
+  }
+  .news-time { font-size:8px; color:var(--muted); }
+  .news-headline { font-size:11px; color:var(--text); line-height:1.5; margin-bottom:5px; font-weight:600; }
+  .news-summary { font-size:9px; color:var(--muted2); line-height:1.6; }
+  .news-tag {
+    display:inline-block; font-size:7px; letter-spacing:.08em;
+    padding:1px 6px; border-radius:3px; margin-top:6px;
+    background:rgba(168,85,247,.1); color:var(--purple);
+    border:1px solid rgba(168,85,247,.2);
+  }
+
+  /* ─── ECONOMIC CALENDAR ─── */
+  .cal-list { display:flex; flex-direction:column; gap:8px; }
+  .cal-item {
+    display:flex; align-items:flex-start; gap:12px;
+    background:var(--panel); border:1px solid var(--border);
+    border-radius:10px; padding:12px 14px; transition:all .2s;
+  }
+  .cal-item:hover { border-color:var(--border2); }
+
+  .cal-impact {
+    flex:0 0 auto; width:42px; height:42px; border-radius:8px;
+    display:flex; align-items:center; justify-content:center;
+    font-size:16px; font-weight:900;
+  }
+  .cal-impact.high { background:rgba(255,51,102,.15); color:var(--red); }
+  .cal-impact.medium { background:rgba(255,140,0,.15); color:var(--orange); }
+  .cal-impact.low { background:rgba(100,116,139,.15); color:var(--muted2); }
+
+  .cal-content { flex:1; }
+  .cal-event { font-size:11px; font-weight:700; color:var(--text); margin-bottom:3px; }
+  .cal-meta { font-size:9px; color:var(--muted2); display:flex; gap:12px; flex-wrap:wrap; }
+  .cal-meta-item { display:flex; flex-direction:column; gap:1px; }
+  .cal-meta-label { font-size:7px; letter-spacing:.1em; color:var(--muted); text-transform:uppercase; }
+  .cal-meta-val { font-size:10px; font-weight:700; }
+  .actual-beat { color:var(--green); }
+  .actual-miss { color:var(--red); }
+  .cal-datetime { font-size:9px; color:var(--accent); white-space:nowrap; text-align:right; }
+
+  /* ─── KEY EVENTS ─── */
+  .key-events { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+  .key-event-tag {
+    font-size:9px; padding:3px 10px; border-radius:5px;
+    background:rgba(255,215,0,.08); color:var(--yellow);
+    border:1px solid rgba(255,215,0,.2); letter-spacing:.05em;
+  }
+
+  /* ─── LOADING / EMPTY ─── */
+  .loading-box {
+    display:flex; flex-direction:column; align-items:center;
+    justify-content:center; padding:40px; gap:12px;
+    color:var(--muted2); font-size:11px; letter-spacing:.08em;
+  }
+  .spinner {
+    width:24px; height:24px; border-radius:50%;
+    border:2px solid var(--border2);
+    border-top-color:var(--accent);
+    animation:spin .8s linear infinite;
+  }
+  @keyframes spin { to { transform:rotate(360deg); } }
+
+  .error-box {
+    padding:16px; border-radius:10px; font-size:10px;
+    background:rgba(255,51,102,.08); border:1px solid rgba(255,51,102,.2);
+    color:var(--red); letter-spacing:.06em;
+  }
+
+  /* ─── CURRENCY STRENGTH ─── */
+  .strength-grid {
+    display:grid; grid-template-columns:repeat(4,1fr); gap:8px;
+    margin-bottom:6px;
+  }
+  @media(max-width:600px){ .strength-grid { grid-template-columns:repeat(2,1fr); } }
+
+  .strength-item {
+    background:var(--panel2); border:1px solid var(--border);
+    border-radius:8px; padding:10px 12px;
+  }
+  .strength-sym { font-size:12px; font-weight:700; color:var(--text); margin-bottom:5px; }
+  .strength-bar-bg {
+    height:5px; background:var(--bg2); border-radius:3px;
+    overflow:hidden; margin-bottom:4px;
+  }
+  .strength-bar-fill { height:100%; border-radius:3px; transition:width .8s ease; }
+  .strength-val { font-size:9px; letter-spacing:.08em; }
+  .str-strong .strength-bar-fill { background:var(--green); }
+  .str-weak   .strength-bar-fill { background:var(--red); }
+  .str-neut   .strength-bar-fill { background:var(--yellow); }
+  .str-strong .strength-val { color:var(--green); }
+  .str-weak   .strength-val { color:var(--red); }
+  .str-neut   .strength-val { color:var(--yellow); }
+
+  /* ─── GLOW LINE ─── */
+  .glow-line {
+    height:2px; background:linear-gradient(90deg,transparent,var(--accent),var(--accent2),transparent);
+    position:fixed; top:0; left:0; right:0; z-index:200;
+  }
+</style>
+</head>
+<body>
+
+<div class="glow-line"></div>
+
+<!-- ─── HEADER ─── -->
+<header class="dash-header">
+  <div class="dash-logo">
+    <div class="dash-logo-icon">M</div>
+    <div>
+      <div class="dash-logo-text">MARKET DASHBOARD</div>
+      <div class="dash-logo-sub">GUМIGENK INTEL FEED</div>
+    </div>
+  </div>
+  <div class="dash-header-right">
+    <div class="live-dot">LIVE</div>
+    <button class="refresh-btn" id="refreshBtn" onclick="loadAll()">⟳ REFRESH</button>
+    <a href="/" class="back-btn">◀ JOURNAL</a>
+  </div>
+</header>
+
+<!-- ─── BODY ─── -->
+<main class="dash-body">
+
+  <!-- Update bar -->
+  <div class="update-bar">
+    <span>MARKET INTELLIGENCE FEED</span>
+    <span>Last update: <span id="lastUpdate">—</span></span>
+  </div>
+
+  <!-- ─── PRICE STRIP ─── -->
+  <div class="price-strip" id="priceStrip">
+    <div class="loading-box"><div class="spinner"></div></div>
+  </div>
+
+  <!-- ─── AI MARKET BIAS ─── -->
+  <div class="grid-full">
+    <div class="sec-hdr">
+      <div class="sec-hdr-dot"></div>
+      <div class="sec-hdr-title">🤖 AI Market Bias</div>
+      <div class="sec-hdr-line"></div>
+    </div>
+    <div id="aiBiasSection">
+      <div class="loading-box"><div class="spinner"></div><span>AI menganalisa market...</span></div>
+    </div>
+  </div>
+
+  <!-- ─── INSTRUMENT BIAS ─── -->
+  <div class="grid-full">
+    <div class="sec-hdr">
+      <div class="sec-hdr-dot"></div>
+      <div class="sec-hdr-title">📊 Instrument Bias</div>
+      <div class="sec-hdr-line"></div>
+    </div>
+    <div class="instr-grid" id="instrGrid">
+      <div class="loading-box"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+  <!-- ─── NEWS + CALENDAR ─── -->
+  <div class="grid-2">
+
+    <!-- Latest News -->
+    <div>
+      <div class="sec-hdr">
+        <div class="sec-hdr-dot"></div>
+        <div class="sec-hdr-title">📰 Latest News</div>
+        <div class="sec-hdr-line"></div>
+        <div class="sec-hdr-count" id="newsCount">—</div>
+      </div>
+      <div class="news-list" id="newsList">
+        <div class="loading-box"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+    <!-- Economic Calendar -->
+    <div>
+      <div class="sec-hdr">
+        <div class="sec-hdr-dot"></div>
+        <div class="sec-hdr-title">📅 Economic Events</div>
+        <div class="sec-hdr-line"></div>
+        <div class="sec-hdr-count" id="calCount">—</div>
+      </div>
+      <div class="cal-list" id="calList">
+        <div class="loading-box"><div class="spinner"></div></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ─── CURRENCY STRENGTH ─── -->
+  <div class="grid-full">
+    <div class="sec-hdr">
+      <div class="sec-hdr-dot"></div>
+      <div class="sec-hdr-title">💱 Currency Strength</div>
+      <div class="sec-hdr-line"></div>
+    </div>
+    <div class="panel" id="strengthSection">
+      <div class="loading-box"><div class="spinner"></div></div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+// ─── STATE ───────────────────────────────────────────────
+let marketData = { news:[], prices:{}, events:[], analysis:null };
+
+// ─── HELPERS ─────────────────────────────────────────────
+const el = id => document.getElementById(id);
+const timeAgo = ts => {
+  const diff = (Date.now() - ts*1000) / 1000;
+  if (diff < 60) return Math.floor(diff) + 's ago';
+  if (diff < 3600) return Math.floor(diff/60) + 'm ago';
+  return Math.floor(diff/3600) + 'h ago';
+};
+const fmtPrice = (v, sym) => {
+  if (!v) return '—';
+  if (sym?.includes('JPY')) return v.toFixed(3);
+  if (sym === 'XAU/USD') return v.toFixed(2);
+  if (sym === 'IXIC' || sym === 'SPX') return v.toFixed(2);
+  return v.toFixed(5);
+};
+const fmtChg = (v) => {
+  if (!v && v !== 0) return '';
+  const sign = v >= 0 ? '+' : '';
+  return `${sign}${v.toFixed(2)}%`;
+};
+
+// ─── FETCH FUNCTIONS ─────────────────────────────────────
+async function fetchNews() {
+  const r = await fetch('/api/finnhub?type=forex-news');
+  if (!r.ok) throw new Error('News fetch failed');
+  const d = await r.json();
+  return d.news || [];
+}
+
+async function fetchPrices() {
+  const r = await fetch('/api/twelvedata');
+  if (!r.ok) throw new Error('Price fetch failed');
+  const d = await r.json();
+  return d.prices || {};
+}
+
+async function fetchCalendar() {
+  const r = await fetch('/api/fmp');
+  if (!r.ok) throw new Error('Calendar fetch failed');
+  const d = await r.json();
+  return d.events || [];
+}
+
+async function fetchAI(news, prices, events) {
+  const r = await fetch('/api/market-ai', {
+    method:'POST',
+    headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({ news, prices, events })
+  });
+  if (!r.ok) throw new Error('AI fetch failed');
+  const d = await r.json();
+  return d.analysis || null;
+}
+
+// ─── RENDER FUNCTIONS ────────────────────────────────────
+
+function renderPriceStrip(prices) {
+  const items = [
+    { sym:'DX/Y',     label:'DXY',    emoji:'🏦' },
+    { sym:'XAU/USD',  label:'XAUUSD', emoji:'🥇' },
+    { sym:'IXIC',     label:'NASDAQ', emoji:'📈' },
+    { sym:'SPX',      label:'SPX500', emoji:'📊' },
+    { sym:'EUR/USD',  label:'EURUSD', emoji:'💶' },
+    { sym:'GBP/USD',  label:'GBPUSD', emoji:'💷' },
+    { sym:'USD/JPY',  label:'USDJPY', emoji:'🇯🇵' },
+  ];
+
+  if (!prices || Object.keys(prices).length === 0) {
+    el('priceStrip').innerHTML = '<div class="error-box">⚠ Harga tidak tersedia</div>';
+    return;
+  }
+
+  el('priceStrip').innerHTML = items.map(item => {
+    const d = prices[item.sym];
+    if (!d) return '';
+    const chg = d.percent_change || 0;
+    const cls = chg >= 0 ? 'pos' : 'neg';
+    return `<div class="price-tile">
+      <div class="price-tile-sym">${item.emoji} ${item.label}</div>
+      <div class="price-tile-val">${fmtPrice(d.price, item.sym)}</div>
+      <div class="price-tile-chg ${cls}">${fmtChg(chg)}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderAIBias(analysis, prices) {
+  if (!analysis) {
+    el('aiBiasSection').innerHTML = '<div class="error-box">⚠ AI analisa tidak tersedia</div>';
+    return;
+  }
+
+  const biasClass = analysis.overall_bias === 'BULLISH' ? 'bullish'
+                  : analysis.overall_bias === 'BEARISH' ? 'bearish' : 'neutral';
+  const biasEmoji = analysis.overall_bias === 'BULLISH' ? '↗'
+                  : analysis.overall_bias === 'BEARISH' ? '↘' : '→';
+  const riskClass = analysis.risk_sentiment === 'RISK-ON'  ? 'risk-on'
+                  : analysis.risk_sentiment === 'RISK-OFF' ? 'risk-off' : 'neutral-c';
+
+  const confWidth = analysis.confidence || 50;
+
+  const keyEventsHtml = (analysis.key_events || []).map(e =>
+    `<span class="key-event-tag">⚡ ${e}</span>`
+  ).join('');
+
+  el('aiBiasSection').innerHTML = `
+    <div class="bias-main">
+      <div class="bias-badge ${biasClass}">${biasEmoji} ${analysis.overall_bias}</div>
+      <div class="bias-summary">${analysis.summary || '—'}</div>
+      <div class="bias-meta">
+        <div class="bias-meta-item">
+          <span class="bias-meta-label">Risk Sentiment</span>
+          <span class="bias-meta-value ${riskClass}">${analysis.risk_sentiment || '—'}</span>
+        </div>
+        <div class="bias-meta-item">
+          <span class="bias-meta-label">Confidence</span>
+          <span class="bias-meta-value" style="color:var(--accent)">${confWidth}%</span>
+        </div>
+      </div>
+      <div class="conf-bar-wrap">
+        <div class="conf-bar-label"><span>AI CONFIDENCE</span><span>${confWidth}%</span></div>
+        <div class="conf-bar-bg"><div class="conf-bar-fill" style="width:${confWidth}%"></div></div>
+      </div>
+      ${keyEventsHtml ? `<div class="key-events">${keyEventsHtml}</div>` : ''}
+      ${analysis.trading_notes ? `
+        <div class="trading-notes">
+          <strong>📌 TRADING NOTE:</strong> ${analysis.trading_notes}
+        </div>` : ''}
+    </div>`;
+
+  // Render instrument grid
+  renderInstrGrid(analysis.instruments, prices);
+}
+
+function renderInstrGrid(instruments, prices) {
+  if (!instruments) { el('instrGrid').innerHTML = ''; return; }
+
+  const order = ['DXY','XAUUSD','NASDAQ','EURUSD','GBPUSD','USDJPY'];
+  const symMap = { DXY:'DX/Y', XAUUSD:'XAU/USD', NASDAQ:'IXIC', EURUSD:'EUR/USD', GBPUSD:'GBP/USD', USDJPY:'USD/JPY' };
+
+  el('instrGrid').innerHTML = order.map(key => {
+    const d   = instruments[key];
+    if (!d) return '';
+    const cls = d.bias === 'BULLISH' ? 'bull' : d.bias === 'BEARISH' ? 'bear' : 'neut';
+    const sym = symMap[key];
+    const p   = prices[sym];
+    const chgCls = (p?.percent_change || 0) >= 0 ? 'pos' : 'neg';
+    return `<div class="instr-card">
+      <div class="instr-card-top">
+        <span class="instr-name">${key}</span>
+        <span class="instr-bias-tag ${cls}">${d.bias}</span>
+      </div>
+      <div class="instr-reason">${d.reason || '—'}</div>
+      ${p ? `<div class="instr-price">${fmtPrice(p.price, sym)} <span class="instr-change ${chgCls}">${fmtChg(p.percent_change)}</span></div>` : ''}
+    </div>`;
+  }).join('');
+}
+
+function renderNews(news) {
+  el('newsCount').textContent = news.length;
+  if (!news.length) {
+    el('newsList').innerHTML = '<div class="error-box">⚠ Berita tidak tersedia</div>';
+    return;
+  }
+  el('newsList').innerHTML = news.slice(0, 10).map(n => `
+    <div class="news-card" onclick="window.open('${n.url}','_blank')">
+      <div class="news-card-top">
+        <span class="news-source">${n.source || 'Unknown'}</span>
+        <span class="news-time">${n.datetime ? timeAgo(n.datetime) : '—'}</span>
+      </div>
+      <div class="news-headline">${n.headline || '—'}</div>
+      ${n.summary ? `<div class="news-summary">${n.summary.slice(0,120)}...</div>` : ''}
+      <span class="news-tag">MARKET</span>
+    </div>`).join('');
+}
+
+function renderCalendar(events) {
+  el('calCount').textContent = events.length;
+  if (!events.length) {
+    el('calList').innerHTML = '<div class="error-box">⚠ Tidak ada event upcoming</div>';
+    return;
+  }
+
+  el('calList').innerHTML = events.slice(0, 12).map(e => {
+    const impactClass = e.impact === 'High' ? 'high' : e.impact === 'Medium' ? 'medium' : 'low';
+    const impactEmoji = e.impact === 'High' ? '⚡' : e.impact === 'Medium' ? '⚖' : '○';
+
+    // Compare actual vs estimate
+    let actualClass = '';
+    if (e.actual && e.estimate) {
+      const act = parseFloat(e.actual);
+      const est = parseFloat(e.estimate);
+      if (!isNaN(act) && !isNaN(est)) {
+        actualClass = act >= est ? 'actual-beat' : 'actual-miss';
+      }
+    }
+
+    const dt = e.date ? new Date(e.date) : null;
+    const dtStr = dt ? dt.toLocaleDateString('id-ID',{day:'2-digit',month:'short'}) + ' ' + dt.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}) : '—';
+
+    return `<div class="cal-item">
+      <div class="cal-impact ${impactClass}">${impactEmoji}</div>
+      <div class="cal-content">
+        <div class="cal-event">${e.event || '—'}</div>
+        <div class="cal-meta">
+          <div class="cal-meta-item">
+            <span class="cal-meta-label">Currency</span>
+            <span class="cal-meta-val" style="color:var(--accent)">${e.currency || '—'}</span>
+          </div>
+          ${e.actual !== undefined && e.actual !== null ? `
+          <div class="cal-meta-item">
+            <span class="cal-meta-label">Actual</span>
+            <span class="cal-meta-val ${actualClass}">${e.actual || 'Pending'}</span>
+          </div>` : ''}
+          ${e.estimate ? `
+          <div class="cal-meta-item">
+            <span class="cal-meta-label">Forecast</span>
+            <span class="cal-meta-val">${e.estimate}</span>
+          </div>` : ''}
+          ${e.previous ? `
+          <div class="cal-meta-item">
+            <span class="cal-meta-label">Previous</span>
+            <span class="cal-meta-val" style="color:var(--muted2)">${e.previous}</span>
+          </div>` : ''}
+        </div>
+      </div>
+      <div class="cal-datetime">${dtStr}</div>
+    </div>`;
+  }).join('');
+}
+
+function renderStrength(prices) {
+  // Hitung strength dari % change
+  const currencies = [
+    { sym:'DX/Y',    label:'USD 🏦', key:'DXY' },
+    { sym:'XAU/USD', label:'XAU 🥇', key:'GOLD' },
+    { sym:'EUR/USD', label:'EUR 💶', key:'EUR' },
+    { sym:'GBP/USD', label:'GBP 💷', key:'GBP' },
+    { sym:'USD/JPY', label:'JPY 🇯🇵', key:'JPY' },
+    { sym:'IXIC',    label:'NAS 📈', key:'NAS' },
+    { sym:'SPX',     label:'SPX 📊', key:'SPX' },
+  ];
+
+  // Normalise % changes to 0-100 strength bar
+  const data = currencies.map(c => {
+    const p = prices[c.sym];
+    const chg = p?.percent_change || 0;
+    // JPY inverse (USD/JPY naik = JPY lemah)
+    const adj = c.key === 'JPY' ? -chg : chg;
+    return { ...c, chg, adj };
+  });
+
+  const maxAdj = Math.max(...data.map(d => Math.abs(d.adj)), 1);
+
+  el('strengthSection').innerHTML = `
+    <div class="strength-grid">
+      ${data.map(d => {
+        const bar = Math.min(100, 50 + (d.adj / maxAdj) * 50);
+        const cls = d.adj > 0.1 ? 'str-strong' : d.adj < -0.1 ? 'str-weak' : 'str-neut';
+        const label = d.adj > 0.1 ? 'STRONG' : d.adj < -0.1 ? 'WEAK' : 'NEUTRAL';
+        return `<div class="strength-item ${cls}">
+          <div class="strength-sym">${d.label}</div>
+          <div class="strength-bar-bg"><div class="strength-bar-fill" style="width:${bar}%"></div></div>
+          <div class="strength-val">${label} ${d.chg >= 0 ? '+' : ''}${d.chg.toFixed(2)}%</div>
+        </div>`;
+      }).join('')}
+    </div>`;
+}
+
+// ─── MAIN LOAD ────────────────────────────────────────────
+async function loadAll() {
+  const btn = el('refreshBtn');
+  btn.classList.add('loading');
+  btn.textContent = '⟳ Loading...';
+
+  try {
+    // Fetch semua data parallel
+    const [news, prices, events] = await Promise.allSettled([
+      fetchNews(),
+      fetchPrices(),
+      fetchCalendar()
+    ]);
+
+    const newsData   = news.status   === 'fulfilled' ? news.value   : [];
+    const pricesData = prices.status === 'fulfilled' ? prices.value : {};
+    const eventsData = events.status === 'fulfilled' ? events.value : [];
+
+    marketData = { news:newsData, prices:pricesData, events:eventsData };
+
+    // Render price strip & calendar dulu (cepat)
+    renderPriceStrip(pricesData);
+    renderNews(newsData);
+    renderCalendar(eventsData);
+    renderStrength(pricesData);
+
+    // Fetch AI analisa (lebih lama)
+    try {
+      const analysis = await fetchAI(newsData, pricesData, eventsData);
+      renderAIBias(analysis, pricesData);
+    } catch(e) {
+      el('aiBiasSection').innerHTML = `<div class="error-box">⚠ AI: ${e.message}</div>`;
+      renderInstrGrid(null, pricesData);
+    }
+
+    el('lastUpdate').textContent = new Date().toLocaleTimeString('id-ID');
+
+  } catch(e) {
+    console.error('loadAll error:', e);
+  }
+
+  btn.classList.remove('loading');
+  btn.textContent = '⟳ REFRESH';
+}
+
+// ─── INIT ─────────────────────────────────────────────────
+loadAll();
+
+// Auto refresh setiap 5 menit
+setInterval(loadAll, 5 * 60 * 1000);
+</script>
+</body>
+</html>
